@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>مُنظّم الاختبارات</title>
+<meta name="claude:search" content="تطبيق ويب عربي لتنظيم مواعيد الاختبارات. تضيف المقرر والتاريخ وترى الأيام المتبقية وتبحث وتحذف. Exam organizer and countdown list.">
+<style>
+*{box-sizing:border-box}
+body{font-family:Tahoma,Arial,sans-serif;background:#f3f5f9;color:#1d2433;max-width:640px;margin:auto;padding:16px}
+form,li{background:#fff;border-radius:10px;padding:14px;margin-bottom:10px}
+input,button{font:inherit;padding:9px;border:1px solid #c5ccd8;border-radius:6px}
+input{width:100%;margin:4px 0 10px}
+button{cursor:pointer;background:#2456d6;color:#fff;border:0}
+ul{list-style:none;padding:0}
+li.done{opacity:.55;text-decoration:line-through}
+#err{color:#b42318}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark}body{background:#12161f;color:#e8ecf4}form,li{background:#1d2330}#err{color:#ff8a80}}
+</style>
+</head>
+<body>
+<h1>مُنظّم الاختبارات</h1>
+<form id="f" novalidate>
+  <label>المقرر<input id="course"></label>
+  <label>التاريخ<input id="date" type="date"></label>
+  <label>المكان (اختياري)<input id="place"></label>
+  <p id="err" role="alert"></p>
+  <button>إضافة اختبار</button>
+</form>
+<input id="q" placeholder="ابحث باسم المقرر">
+<ul id="list"></ul>
+<script>
+const $ = id => document.getElementById(id);
+let exams = [];
+try { exams = JSON.parse(localStorage.getItem('exams')) || []; } catch (e) {}
+
+function save() {
+  try { localStorage.setItem('exams', JSON.stringify(exams)); } catch (e) {}
+  render();
+}
+function daysLeft(d) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  return Math.round((new Date(d + 'T00:00') - today) / 86400000);
+}
+function label(n) {
+  if (n < 0) return 'انتهى موعده';
+  return n === 0 ? 'اليوم' : 'الأيام المتبقية: ' + n;
+}
+function button(text, action) {
+  const b = document.createElement('button');
+  b.textContent = text; b.onclick = action; b.style.marginInlineEnd = '8px';
+  return b;
+}
+function render() {
+  const list = $('list'); list.textContent = '';
+  const shown = exams.filter(x => x.course.includes($('q').value.trim()))
+                     .sort((a, b) => a.date.localeCompare(b.date));
+  if (!shown.length) list.textContent = 'لا توجد اختبارات لعرضها.';
+  for (const x of shown) {
+    const li = document.createElement('li');
+    if (x.done) li.className = 'done';
+    const info = document.createElement('p');
+    info.textContent = [x.course, x.date, x.place, label(daysLeft(x.date))].filter(Boolean).join(' | ');
+    li.append(info,
+      button(x.done ? 'تراجع' : 'تم', () => { x.done = !x.done; save(); }),
+      button('حذف', () => { exams = exams.filter(y => y !== x); save(); }));
+    list.append(li);
+  }
+}
+$('f').onsubmit = e => {
+  e.preventDefault();
+  const course = $('course').value.trim(), date = $('date').value;
+  if (!course || !date) { $('err').textContent = 'أدخل اسم المقرر والتاريخ.'; return; }
+  $('err').textContent = '';
+  exams.push({ course, date, place: $('place').value.trim(), done: false });
+  $('f').reset(); save();
+};
+$('q').oninput = render;
+render();
+</script>
+</body>
+</html>
